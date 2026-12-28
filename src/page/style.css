@@ -1,0 +1,372 @@
+:root {
+    color-scheme: light;
+    --background: #eef1f5;
+    --paper: #ffffff;
+    --line: #d5dbe3;
+    --text: #1b2430;
+    --muted: #5d6878;
+    --left: #1667c7;
+    --right: #d2560a;
+    --plane: #7a4fc2;
+    --control: #1f9d57;
+    --math-font: Georgia, "Times New Roman", serif;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+body {
+    margin: 0;
+    background: var(--background);
+    color: var(--text);
+    font: 14px/1.5 system-ui, sans-serif;
+}
+
+:focus-visible {
+    outline: 2px solid var(--left);
+    outline-offset: 2px;
+}
+
+header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 20px;
+    padding: 12px 20px;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+}
+
+h1 {
+    margin: 0 auto 0 0;
+    font: 600 20px/1.2 var(--math-font);
+}
+
+h2 {
+    margin: 0 0 8px;
+    font: 600 16px/1.3 var(--math-font);
+}
+
+p {
+    margin: 0 0 12px;
+}
+
+i, sub, sup {
+    font-family: var(--math-font);
+}
+
+sub, sup {
+    font-size: 0.72em;
+    line-height: 0;
+}
+
+button, select, input {
+    font: inherit;
+    color: inherit;
+}
+
+button, select {
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--paper);
+    cursor: pointer;
+}
+
+button:hover:enabled, select:hover {
+    border-color: var(--muted);
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+
+/* hidden, but still read by the screen readers */
+.switch legend, #modes legend, .switch input, #modes input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.switch, #modes {
+    position: relative;
+    display: flex;
+    padding: 3px;
+    gap: 3px;
+    border-radius: 8px;
+    background: var(--background);
+}
+
+.switch span, #modes span {
+    display: block;
+    padding: 5px 16px;
+    border-radius: 6px;
+    text-align: center;
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.switch input:checked + span, #modes input:checked + span {
+    background: var(--text);
+    color: var(--paper);
+}
+
+.switch input:focus-visible + span, #modes input:focus-visible + span {
+    outline: 2px solid var(--left);
+}
+
+#modes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: #dfe4eb;
+}
+
+#modes span {
+    padding: 6px 4px;
+}
+
+main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 20px;
+    max-width: 1700px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+#frame {
+    position: relative;
+    height: max(420px, 100dvh - 290px);
+    border: 1px solid var(--line);
+    background: var(--paper);
+}
+
+#canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    /* the fingers move the points and not the page */
+    touch-action: none;
+}
+
+#fit {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+}
+
+#loading {
+    position: absolute;
+    inset: 40% 20px auto;
+    text-align: center;
+    color: var(--muted);
+}
+
+#hint {
+    margin: 8px 0 16px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+#result {
+    overflow-x: auto;
+}
+
+#controls {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.slider {
+    display: block;
+    margin-bottom: 10px;
+}
+
+.slider output {
+    float: right;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
+.slider input {
+    display: block;
+    width: 100%;
+    margin: 4px 0 0;
+    accent-color: var(--text);
+}
+
+.legend {
+    margin: 12px 0 0;
+    color: var(--muted);
+}
+
+.legend span {
+    margin-right: 14px;
+}
+
+.legend span::before {
+    content: "";
+    display: inline-block;
+    width: 18px;
+    margin-right: 6px;
+    vertical-align: middle;
+    border-top: 3px solid var(--left);
+}
+
+.legend .right::before {
+    border-color: var(--right);
+}
+
+.legend .crossed::before {
+    border-color: var(--plane);
+}
+
+.legend .rejected::before {
+    border-top: 2px dashed #8b95a5;
+}
+
+#layers {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 12px;
+}
+
+#layers legend {
+    margin-bottom: 6px;
+    padding: 0;
+    font: 600 16px/1.3 var(--math-font);
+}
+
+#layers input {
+    accent-color: var(--text);
+}
+
+#degree {
+    float: right;
+    font: 13px/1.6 system-ui, sans-serif;
+    color: var(--muted);
+}
+
+table {
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+#control-points table {
+    width: 100%;
+    margin-bottom: 10px;
+}
+
+#control-points th {
+    width: 32px;
+    text-align: left;
+    color: var(--control);
+    font-size: 16px;
+}
+
+#control-points td {
+    padding: 2px 4px 2px 0;
+}
+
+#control-points td:last-child {
+    width: 32px;
+    padding-right: 0;
+}
+
+#control-points input {
+    width: 100%;
+    padding: 4px 6px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--paper);
+}
+
+#control-points td button {
+    width: 30px;
+    padding: 3px 0;
+    color: var(--muted);
+}
+
+#result table {
+    margin-bottom: 10px;
+    background: var(--paper);
+}
+
+#result th, #result td {
+    padding: 5px 12px;
+    border: 1px solid var(--line);
+    text-align: left;
+    white-space: nowrap;
+}
+
+#result th {
+    font-weight: 500;
+    color: var(--muted);
+}
+
+/* the empty part of the triangle */
+#result .scheme td:not([class]) {
+    border: 0;
+    background: var(--background);
+}
+
+.scheme .left {
+    color: var(--left);
+    background: #eaf2fc;
+}
+
+.scheme .right {
+    color: var(--right);
+    background: #fdf0e8;
+}
+
+/* the point on the curve is in both polygons */
+.scheme .left.right {
+    color: var(--text);
+    font-weight: 600;
+    background: linear-gradient(90deg, #dbe9fa 50%, #fbe0d0 50%);
+}
+
+.scheme .later {
+    opacity: 0.25;
+}
+
+.indexes {
+    display: inline-flex;
+    flex-direction: column;
+    vertical-align: middle;
+    line-height: 1;
+}
+
+.indexes sub, .indexes sup {
+    line-height: 1;
+    vertical-align: baseline;
+}
+
+@media (max-width: 900px) {
+    main {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 12px;
+    }
+
+    #frame {
+        height: 55dvh;
+    }
+}
