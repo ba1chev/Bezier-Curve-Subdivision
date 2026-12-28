@@ -3,9 +3,9 @@
 Subdivision of a Bézier curve. Course project for Computer Aided Geometric Design at FMI,
 Sofia University, winter semester 2026/2027.
 
-- `subdivision_algorithm_documentation_yoan_baychev.pdf`: the mathematics with proofs, a
+- `docs/subdivision_algorithm_documentation_yoan_baychev.pdf`: the mathematics with proofs, a
   description of the program and a user guide (in Bulgarian).
-- `subdivision_algorithm_app_yoan_baychev.html`: the visualization in 2D and 3D. It opens directly
+- `docs/subdivision_algorithm_app_yoan_baychev.html`: the visualization in 2D and 3D. It opens directly
   in a browser, without a server and without internet.
 
 ## Structure
@@ -14,7 +14,7 @@ Sofia University, winter semester 2026/2027.
 - `src/view`: the 2D and 3D scenes in Python
 - `src/page`: HTML, CSS and a little JavaScript, which only loads the rest
 - `src/tools`: Python scripts, which build the page and the figures for the documentation
-- `docs`: the documentation in LaTeX
+- `docs`: the finished HTML and PDF files, and the source of the documentation in LaTeX
 - `tests`: the tests
 - `third_party/micropython`: the Python interpreter for the browser
 
