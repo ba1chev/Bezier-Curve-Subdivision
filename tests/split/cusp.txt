@@ -1,0 +1,6 @@
+// example 7.2 from the lecture notes, the derivative is zero
+split 0.5
+1 0
+-1 1
+1 1
+-1 0
