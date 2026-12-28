@@ -1,0 +1,6 @@
+// example 3.1 from the lecture notes
+split 0.5
+0 0
+0 2
+8 2
+4 0
