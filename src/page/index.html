@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Subdivision алгоритъм на крива на Bézier</title>
+    <link rel="icon" href="data:,">
+    <style>{{style}}</style>
+</head>
+<body>
+    <header>
+        <h1>Subdivision алгоритъм на крива на Bézier</h1>
+        <fieldset id="dimensions" class="switch">
+            <legend>Размерност</legend>
+            <label><input type="radio" name="dimension" value="2" checked autocomplete="off"><span>2D</span></label>
+            <label><input type="radio" name="dimension" value="3" autocomplete="off"><span>3D</span></label>
+        </fieldset>
+        <label id="example">Пример <select id="examples"></select></label>
+    </header>
+
+    <main>
+        <section id="picture">
+            <div id="frame">
+                <canvas id="canvas" tabindex="0" aria-label="Кривата и нейните контролни точки"></canvas>
+                <button id="fit" type="button">Намести изгледа</button>
+                <p id="loading" role="status">Зареждане…</p>
+            </div>
+            <p id="hint"></p>
+            <div id="result"></div>
+        </section>
+
+        <aside id="controls">
+            <fieldset id="modes">
+                <legend>Какво да се покаже</legend>
+                <label><input type="radio" name="mode" value="split" checked autocomplete="off"><span>Деление</span></label>
+                <label><input type="radio" name="mode" value="refine" autocomplete="off"><span>Многократно деление</span></label>
+                <label><input type="radio" name="mode" value="interval" autocomplete="off"><span>Част [a, b]</span></label>
+                <label><input type="radio" name="mode" value="intersect" autocomplete="off"><span>Пресичане</span></label>
+            </fieldset>
+
+            <div data-mode="split">
+                <p>Кривата се дели на две части: за <i>t</i> в [0, <i>c</i>] и за <i>t</i> в [<i>c</i>, 1].</p>
+                <label class="slider">Параметър <i>c</i> <output id="c-value"></output>
+                    <input id="c" type="range" min="0" max="1" step="0.01" value="0.5" autocomplete="off"></label>
+                <label class="slider">Стъпка <i>r</i> на de Casteljau <output id="step-value"></output>
+                    <input id="step" type="range" min="0" max="3" step="1" value="3" autocomplete="off"></label>
+                <button id="play" type="button">Пусни</button>
+                <p class="legend"><span class="left">лява част</span> <span class="right">дясна част</span></p>
+            </div>
+            <div data-mode="refine" hidden>
+                <p>Всяко парче се дели при <i>c</i> = 1/2. След <i>k</i> нива има 2<sup><i>k</i></sup> полигона.</p>
+                <label class="slider">Ниво <i>k</i> <output id="level-value"></output>
+                    <input id="level" type="range" min="0" max="8" step="1" value="2" autocomplete="off"></label>
+            </div>
+            <div data-mode="interval" hidden>
+                <p>Деление по два параметъра: остава само частта за <i>t</i> в [<i>a</i>, <i>b</i>].</p>
+                <label class="slider">Начало <i>a</i> <output id="a-value"></output>
+                    <input id="a" type="range" min="0" max="1" step="0.01" value="0.25" autocomplete="off"></label>
+                <label class="slider">Край <i>b</i> <output id="b-value"></output>
+                    <input id="b" type="range" min="0" max="1" step="0.01" value="0.75" autocomplete="off"></label>
+            </div>
+            <div data-mode="intersect" hidden>
+                <p data-dimension="2">Влачи двете лилави точки, за да преместиш правата.</p>
+                <p data-dimension="3" hidden>Премести и наклони равнината с плъзгачите.</p>
+                <div data-dimension="3" hidden>
+                    <label class="slider">Височина <output id="height-value"></output>
+                        <input id="height" type="range" min="0" max="1" step="0.01" value="0.5" autocomplete="off"></label>
+                    <label class="slider">Наклон <output id="tilt-value"></output>
+                        <input id="tilt" type="range" min="-60" max="60" step="1" value="0" autocomplete="off"></label>
+                </div>
+                <label class="slider">Показано ниво кутии <output id="shown-level-value"></output>
+                    <input id="shown-level" type="range" min="0" max="10" step="1" value="3" autocomplete="off"></label>
+                <p class="legend"><span class="crossed">дели се</span> <span class="rejected">отхвърлена</span></p>
+            </div>
+
+            <fieldset id="layers">
+                <legend>Видимост</legend>
+                <label><input id="show-curve" type="checkbox" checked autocomplete="off"> Крива</label>
+                <label><input id="show-polygon" type="checkbox" checked autocomplete="off"> Полигон</label>
+                <label><input id="show-labels" type="checkbox" checked autocomplete="off"> Имена</label>
+                <label data-mode="split"><input id="show-scheme" type="checkbox" checked autocomplete="off"> Схема</label>
+                <label data-mode="split refine interval"><input id="show-boxes" type="checkbox" autocomplete="off"> Minmax кутии</label>
+            </fieldset>
+
+            <div id="control-points">
+                <h2>Контролни точки <span id="degree"></span></h2>
+                <table><tbody id="points"></tbody></table>
+                <button id="add" type="button">Добави точка</button>
+            </div>
+        </aside>
+    </main>
+
+    <script>{{core}}</script>
+    <script type="module">{{micropython}}
+{{start}}</script>
+</body>
+</html>
