@@ -17,8 +17,8 @@ EMFLAGS := -std=c++17 -O2 -Wall -Wextra -I. -fwasm-exceptions -sMODULARIZE \
 WEB := build/web/bezier.js
 WEB_SRCS := $(filter-out src/bezier/main.cpp,$(shell find src/bezier -name "*.cpp"))
 
-PAGE := subdivision_algorithm_app_yoan_baychev.html
-DOCUMENTATION := subdivision_algorithm_documentation_yoan_baychev.pdf
+PAGE := docs/subdivision_algorithm_app_yoan_baychev.html
+DOCUMENTATION := docs/subdivision_algorithm_documentation_yoan_baychev.pdf
 
 all: $(TARGET)
 
