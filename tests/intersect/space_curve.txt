@@ -1,0 +1,6 @@
+// z = 12t in this curve, so the plane z = 3 gives t = 1/4
+intersect 0 0 3 0 0 1 0.5
+0 0 0
+4 0 4
+4 4 8
+0 4 12
