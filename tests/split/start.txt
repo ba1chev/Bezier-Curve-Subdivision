@@ -1,0 +1,6 @@
+// the left part is only one point
+split 0
+0 0
+0 2
+8 2
+4 0
