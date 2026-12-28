@@ -1,0 +1,756 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{fontspec}
+\setmainfont{cmunrm.otf}[BoldFont=cmunbx.otf, ItalicFont=cmunti.otf, BoldItalicFont=cmunbi.otf]
+\setsansfont{cmunss.otf}[BoldFont=cmunsx.otf]
+\setmonofont{cmuntt.otf}[BoldFont=cmuntb.otf, Scale=0.95]
+\usepackage[bulgarian]{babel}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{xcolor, graphicx, booktabs, array, caption, float, listings, enumitem, tikz}
+\usepackage[hidelinks]{hyperref}
+\usetikzlibrary{arrows.meta, positioning}
+
+\input{colors.tex}
+
+\tikzset{
+    curve/.style={draw=curve, line width=1.3pt},
+    polygon/.style={draw=black!55, line width=0.6pt},
+    scheme/.style={draw=scheme, line width=0.6pt},
+    halo/.style={draw=halo, line width=3.5pt},
+    part/.style={draw=#1, line width=1.6pt},
+    dot/.style={circle, fill=#1, draw=white, line width=0.5pt, inner sep=0pt, minimum size=5.5pt},
+    small dot/.style={circle, fill=#1, inner sep=0pt, minimum size=2.8pt}
+}
+
+\lstset{
+    language=C++, basicstyle=\ttfamily\footnotesize, columns=fullflexible, keepspaces=true,
+    keywordstyle=\color{leftpart}, commentstyle=\color{black!55}, stringstyle=\color{rightpart},
+    morekeywords={size_t}, showstringspaces=false, frame=leftline, framerule=1.5pt,
+    rulecolor=\color{halo}, framesep=8pt, xleftmargin=12pt, aboveskip=8pt, belowskip=8pt
+}
+
+\newtheorem{theorem}{Теорема}
+\newtheorem{lemma}{Лема}
+\theoremstyle{definition}
+\newtheorem{definition}{Дефиниция}
+\newtheorem{example}{Пример}
+
+\newcommand{\bb}{\mathbf{b}}
+\newcommand{\cc}{\mathbf{c}}
+\newcommand{\dd}{\mathbf{d}}
+\newcommand{\rep}[2]{#1^{\langle #2\rangle}}
+% the usual input does not work before a line in a table
+\makeatletter
+\newcommand{\tableinput}[1]{\@@input #1 }
+\makeatother
+\newcommand{\norm}[1]{\left\lVert #1\right\rVert}
+
+\captionsetup{font=small, labelfont=bf, labelsep=period}
+\setlength{\parskip}{4pt}
+\setlist{itemsep=2pt, topsep=4pt}
+\emergencystretch=2em
+
+\renewcommand{\arraystretch}{1.2}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.7}
+\renewcommand{\textfraction}{0.1}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+{\large Софийски университет „Св. Климент Охридски“\\[2pt]
+Факултет по математика и информатика\par}
+\vspace{4.5cm}
+{\Huge\bfseries Subdivision алгоритъм\\[8pt] на крива на Bézier\par}
+\vspace{1.2cm}
+{\Large Курсова работа по\\[2pt] Компютърно геометрично моделиране\par}
+\vspace{0.3cm}
+{\large зимен семестър 2026/2027\par}
+\vfill
+{\Large Йоан Байчев\par}
+\vspace{4pt}
+{\large факултетен номер 0MI0600328\par}
+\vspace{2cm}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Увод}
+
+Дадена е крива на Bézier и число $c$ между 0 и 1. Точката за параметър $c$ разделя кривата
+на две части. Всяка от тях също е крива на Bézier от същата степен, значи има свой контролен
+полигон. Намирането на двата полигона се нарича \textbf{subdivision} (подразделяне).
+
+Алгоритъмът е важен по две причини. Първо, той не струва нищо допълнително: търсените точки
+вече са пресметнати от алгоритъма на de Casteljau. Второ, когато се повтаря, полигоните много
+бързо се доближават до кривата. Затова върху него се градят чертането на криви, търсенето на
+пресечни точки и редица други алгоритми.
+
+Документът има две части. Разделите~\ref{sec:casteljau}--\ref{sec:intersection} описват
+математиката: алгоритъма, доказателство, че е верен, доказателство колко бързо сходи и едно
+приложение. Разделите~\ref{sec:program} и~\ref{sec:guide} описват програмата и как се работи с нея.
+Означенията са от записките на курса~\cite{notes}.
+
+\section{Криви на Bézier и алгоритъм на de Casteljau}\label{sec:casteljau}
+
+\subsection{Линейна интерполация}
+
+Точки не могат да се събират, но могат да се комбинират с коефициенти, чийто сбор е 1. Такава
+комбинация се нарича \textbf{афинна}. Най-простата е линейната интерполация на две точки:
+\[
+    \mathbf{x}(t) = (1-t)\,\mathbf{p} + t\,\mathbf{q}, \qquad t\in\mathbb{R}.
+\]
+За $t\in[0,1]$ точката $\mathbf{x}(t)$ е върху отсечката $\mathbf{pq}$ и я дели в отношение
+$t:(1-t)$. Това е единствената операция, от която се нуждае целият алгоритъм. Тя е една и съща
+в равнината и в пространството, затова всичко по-долу важи и за 2D, и за 3D криви.
+
+\subsection{Алгоритъмът}
+
+Нека $\bb_0,\bb_1,\dots,\bb_n$ са точки в $\mathbb{R}^2$ или $\mathbb{R}^3$ и $t\in[0,1]$.
+Полагаме $\bb_i^0(t)=\bb_i$ и пресмятаме
+\begin{equation}\label{eq:casteljau}
+    \bb_i^r(t) = (1-t)\,\bb_i^{r-1}(t) + t\,\bb_{i+1}^{r-1}(t),
+    \qquad r=1,\dots,n,\quad i=0,\dots,n-r.
+\end{equation}
+Точката $\bb^n(t)=\bb_0^n(t)$ лежи върху \textbf{кривата на Bézier} от степен $n$ с
+\textbf{контролни точки} $\bb_0,\dots,\bb_n$. Начупената линия през тях е \textbf{контролният полигон}.
+
+Междинните точки се записват в триъгълна таблица, схемата на de Casteljau. За $n=3$ тя е
+\[
+\begin{array}{llll}
+    \bb_0 \\
+    \bb_1 & \bb_0^1 \\
+    \bb_2 & \bb_1^1 & \bb_0^2 \\
+    \bb_3 & \bb_2^1 & \bb_1^2 & \bb_0^3
+\end{array}
+\]
+Всяка точка след първия стълб се получава от лявата си съседка и от точката над нея.
+
+\begin{example}\label{ex:cubic}
+Нека $\bb_0=(0,0)$, $\bb_1=(0,2)$, $\bb_2=(8,2)$, $\bb_3=(4,0)$ и $t=\frac12$
+(пример 3.1 от~\cite{notes}). При $t=\frac12$ всяка нова точка е среда на отсечка:
+\[
+\begin{array}{llll}
+    (0,0) \\
+    (0,2) & (0,1) \\
+    (8,2) & (4,2) & (2,\frac32) \\
+    (4,0) & (6,1) & (5,\frac32) & (\frac72,\frac32)
+\end{array}
+\]
+Точката от кривата е $\bb^3(\frac12)=(\frac72,\frac32)$. Построението е на фиг.~\ref{fig:casteljau}.
+\end{example}
+
+\begin{figure}[H]
+    \centering\input{casteljau.tex}
+    \caption{Алгоритъмът на de Casteljau за кривата от пример~\ref{ex:cubic} и $t=\frac12$. За четливост
+        чертежите на тази крива са разтеглени по $y$. Кривата на Bézier е афинно инвариантна и построението не се променя.}
+    \label{fig:casteljau}
+\end{figure}
+
+\subsection{Аналитичен вид}
+
+Полиномите на Бернщайн от степен $n$ са
+\[
+    B_i^n(t)=\binom{n}{i}t^i(1-t)^{n-i},\qquad i=0,\dots,n.
+\]
+Те изпълняват рекурсията $B_i^n(t)=(1-t)B_i^{n-1}(t)+tB_{i-1}^{n-1}(t)$, неотрицателни са в $[0,1]$
+и сборът им е 1. С индукция по $r$ от~\eqref{eq:casteljau} и от рекурсията следва~\cite{notes}
+\begin{equation}\label{eq:bernstein}
+    \bb_i^r(t)=\sum_{j=0}^{r}\bb_{i+j}B_j^r(t),
+    \qquad\text{в частност}\qquad
+    \bb^n(t)=\sum_{i=0}^{n}\bb_iB_i^n(t).
+\end{equation}
+
+Ще използваме следните свойства на кривите на Bézier:
+\begin{itemize}
+    \item \textbf{Крайни точки.} $\bb^n(0)=\bb_0$ и $\bb^n(1)=\bb_n$.
+    \item \textbf{Изпъкнала обвивка.} За $t\in[0,1]$ кривата лежи в изпъкналата обвивка на
+        контролните си точки, защото $B_i^n(t)\ge0$ и $\sum B_i^n(t)=1$.
+    \item \textbf{Симетрия.} Полигонът $\bb_n,\dots,\bb_0$ задава същата крива, обходена наобратно.
+    \item \textbf{Линейна точност.} $\sum_{i=0}^n\frac in B_i^n(t)=t$.
+    \item \textbf{Производна.} $\dfrac{d}{dt}\bb^n(t)=n\left(\bb_1^{n-1}(t)-\bb_0^{n-1}(t)\right)$.
+\end{itemize}
+
+\section{Blossom}\label{sec:blossom}
+
+Blossom е обобщение на алгоритъма на de Casteljau, с което subdivision се доказва лесно.
+На всяка стъпка $r$ използваме различен параметър $t_r$ вместо един и същ:
+\[
+    \bb_i^r=(1-t_r)\,\bb_i^{r-1}+t_r\,\bb_{i+1}^{r-1}.
+\]
+
+\begin{definition}
+Крайната точка $\bb_0^n$ като функция на $n$ променливи се нарича \textbf{blossom} на кривата
+и се означава с $\bb(t_1,t_2,\dots,t_n)$.
+\end{definition}
+
+Самата крива е $\bb^n(t)=\bb(t,t,\dots,t)$. С $\rep{t}{k}$ означаваме, че аргументът $t$ се
+повтаря $k$ пъти.
+
+\begin{lemma}\label{lem:blossom}
+Blossom има следните свойства:
+\begin{enumerate}
+    \item[(а)] \textbf{симетрия}: стойността не зависи от реда на аргументите;
+    \item[(б)] \textbf{мултиафинност}: ако $\alpha+\beta=1$, то
+        $\bb(\alpha u+\beta v,t_2,\dots,t_n)=\alpha\,\bb(u,t_2,\dots,t_n)+\beta\,\bb(v,t_2,\dots,t_n)$,
+        и същото важи за всеки от аргументите;
+    \item[(в)] \textbf{междинни точки}: $\bb_i^r(t)=\bb(\rep0{n-r-i},\rep tr,\rep1i)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(а) Достатъчно е да разменим два съседни аргумента $s$ и $t$, защото всяка пренаредба се получава
+с такива размени. Нека $\mathbf p,\mathbf q,\mathbf r$ са три поредни точки от някой стълб на схемата.
+След стъпка с $s$ и стъпка с $t$ от тях се получава
+\[
+    (1-t)\bigl[(1-s)\mathbf p+s\,\mathbf q\bigr]+t\bigl[(1-s)\mathbf q+s\,\mathbf r\bigr]
+    =(1-s)(1-t)\,\mathbf p+\bigl[s(1-t)+t(1-s)\bigr]\mathbf q+st\,\mathbf r.
+\]
+Изразът отдясно не се променя, ако разменим $s$ и $t$.
+
+(б) Последният аргумент участва само в последната стъпка
+$(1-t_n)\,\bb_0^{n-1}+t_n\,\bb_1^{n-1}$, която е афинна функция на $t_n$. Заради симетрията
+същото важи за всеки аргумент.
+
+(в) Стъпка с параметър 0 взема горната от двете точки, а стъпка с параметър 1 взема
+долната. От симетрията можем първо да направим $r$ стъпки с $t$. Получаваме стълба
+$\bb_0^r(t),\dots,\bb_{n-r}^r(t)$. Следващите $i$ стъпки с 1 махат първите $i$ точки, а
+останалите $n-r-i$ стъпки с 0 махат последните $n-r-i$. Остава точно $\bb_i^r(t)$.
+\end{proof}
+
+При $r=0$ от (в) следва $\bb_i=\bb(\rep0{n-i},\rep1i)$: контролните точки са стойности на blossom.
+Например за $n=3$ те са $\bb(0,0,0)$, $\bb(0,0,1)$, $\bb(0,1,1)$ и $\bb(1,1,1)$.
+
+\section{Subdivision}\label{sec:subdivision}
+
+\subsection{Част от крива за произволен интервал}
+
+\begin{theorem}\label{th:interval}
+Нека $0\le a<b\le1$. Частта от кривата $\bb^n(t)$ за $t\in[a,b]$ е крива на Bézier от степен $n$
+с контролни точки
+\begin{equation}\label{eq:interval}
+    \cc_i=\bb(\rep a{n-i},\rep bi),\qquad i=0,\dots,n.
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+Когато $s$ описва $[0,1]$, параметърът $t=(1-s)a+sb$ описва $[a,b]$. Заместваме във всеки от $n$-те
+аргумента на $\bb(t,\dots,t)$ и прилагаме мултиафинността $n$ пъти. Получават се $2^n$ събираеми,
+като във всяко някои аргументи са $a$, а останалите са $b$. Заради симетрията са важни
+само бройките: има $\binom ni$ събираеми с $i$ аргумента $b$ и всяко е с коефициент $(1-s)^{n-i}s^i$. Значи
+\[
+    \bb^n\bigl((1-s)a+sb\bigr)
+    =\sum_{i=0}^n\binom ni(1-s)^{n-i}s^i\;\bb(\rep a{n-i},\rep bi)
+    =\sum_{i=0}^n\cc_iB_i^n(s).\qedhere
+\]
+\end{proof}
+
+\begin{figure}[H]
+    \centering\input{interval.tex}
+    \caption{Частта от кривата за $[a,b]=[0.2,\,0.65]$ и нейният полигон, записан чрез blossom.}
+    \label{fig:interval}
+\end{figure}
+
+\subsection{Деление на две части}
+
+\begin{theorem}[subdivision]\label{th:subdivision}
+Нека $0<c<1$ и $\bb_i^r=\bb_i^r(c)$ са точките от схемата на de Casteljau за параметър $c$. Тогава
+\begin{itemize}
+    \item частта от кривата за $[0,c]$ има контролни точки
+        $\cc_i=\bb_0^i(c)$, $i=0,\dots,n$;
+    \item частта от кривата за $[c,1]$ има контролни точки
+        $\dd_i=\bb_i^{n-i}(c)$, $i=0,\dots,n$.
+\end{itemize}
+\end{theorem}
+
+\begin{proof}
+Прилагаме теорема~\ref{th:interval} и свойство (в) от лема~\ref{lem:blossom}. За $a=0$, $b=c$:
+\[
+    \cc_i=\bb(\rep0{n-i},\rep ci)=\bb_0^i(c).
+\]
+За $a=c$, $b=1$:
+\[
+    \dd_i=\bb(\rep c{n-i},\rep1i)=\bb_i^{n-i}(c).\qedhere
+\]
+\end{proof}
+
+Теоремата казва, че двата полигона са по двете страни на триъгълната схема. Левият се чете по
+диагонала отгоре надолу, а десният по последния ред отдясно наляво:
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1.9cm, y=0.95cm]
+    \node (a0) at (0,3) {$\color{leftpart}\bb_0$};
+    \node (a1) at (0,2) {$\bb_1$};
+    \node (a2) at (0,1) {$\bb_2$};
+    \node (a3) at (0,0) {$\color{rightpart}\bb_3$};
+    \node (b0) at (1,2) {$\color{leftpart}\bb_0^1(c)$};
+    \node (b1) at (1,1) {$\bb_1^1(c)$};
+    \node (b2) at (1,0) {$\color{rightpart}\bb_2^1(c)$};
+    \node (c0) at (2,1) {$\color{leftpart}\bb_0^2(c)$};
+    \node (c1) at (2,0) {$\color{rightpart}\bb_1^2(c)$};
+    \node (d0) at (3,0) {$\bb_0^3(c)$};
+    \draw[-{Stealth}, leftpart, thick] (a0) -- (b0);
+    \draw[-{Stealth}, leftpart, thick] (b0) -- (c0);
+    \draw[-{Stealth}, leftpart, thick] (c0) -- (d0);
+    \draw[-{Stealth}, rightpart, thick] (d0) -- (c1);
+    \draw[-{Stealth}, rightpart, thick] (c1) -- (b2);
+    \draw[-{Stealth}, rightpart, thick] (b2) -- (a3);
+\end{tikzpicture}
+\caption{Контролните точки на \textcolor{leftpart}{лявата} и
+    \textcolor{rightpart}{дясната} част в схемата. Стрелките показват реда им.}
+\label{fig:scheme}
+\end{figure}
+
+\subsection{Второ доказателство, без blossom}
+
+Верността може да се провери и направо с полиномите на Бернщайн. От~\eqref{eq:bernstein} имаме
+$\cc_i=\bb_0^i(c)=\sum_{j=0}^i\bb_jB_j^i(c)$. Кривата с тези контролни точки е
+\[
+    \sum_{i=0}^n\cc_iB_i^n(s)=\sum_{j=0}^n\bb_j\sum_{i=j}^nB_j^i(c)B_i^n(s),
+\]
+и трябва да покажем, че вътрешната сума е $B_j^n(cs)$. Използваме
+$\binom ni\binom ij=\binom nj\binom{n-j}{i-j}$ и полагаме $k=i-j$:
+\begin{align*}
+    \sum_{i=j}^n\binom ij c^j(1-c)^{i-j}\binom ni s^i(1-s)^{n-i}
+    &=\binom nj(cs)^j\sum_{k=0}^{n-j}\binom{n-j}k\bigl[s(1-c)\bigr]^k(1-s)^{n-j-k}\\
+    &=\binom nj(cs)^j\bigl[s(1-c)+1-s\bigr]^{n-j}\\
+    &=\binom nj(cs)^j(1-cs)^{n-j}=B_j^n(cs).
+\end{align*}
+Значи новата крива в точка $s$ съвпада със старата в точка $cs$, а когато $s$ описва $[0,1]$,
+$cs$ описва $[0,c]$. За дясната част прилагаме същото към обърнатия полигон
+$\bb_n,\dots,\bb_0$ и параметъра $1-c$. \hfill$\square$
+
+\subsection{Примери}
+
+\begin{example}
+За кривата от пример~\ref{ex:cubic} и $c=\frac12$ прочитаме двата полигона направо от схемата:
+\begin{align*}
+    \text{ляв:}\quad & (0,0),\ (0,1),\ (2,\tfrac32),\ (\tfrac72,\tfrac32);\\
+    \text{десен:}\quad & (\tfrac72,\tfrac32),\ (5,\tfrac32),\ (6,1),\ (4,0).
+\end{align*}
+Да проверим лявата част в средата ѝ. За левия полигон с $s=\frac12$ и за първоначалната крива с $cs=\frac14$ получаваме
+\begin{align*}
+    &\tfrac18\bigl[(0,0)+3(0,1)+3(2,\tfrac32)+(\tfrac72,\tfrac32)\bigr]=(\tfrac{19}{16},\tfrac98),\\
+    &\tfrac1{64}\bigl[27(0,0)+27(0,2)+9(8,2)+(4,0)\bigr]=(\tfrac{76}{64},\tfrac{72}{64})=(\tfrac{19}{16},\tfrac98).
+\end{align*}
+Точките съвпадат.
+\end{example}
+
+\begin{figure}[H]
+    \centering\input{split.tex}
+    \caption{Subdivision при $c=\frac12$. Двете части са начертани само от новите си полигони.}
+    \label{fig:split}
+\end{figure}
+
+\begin{example}
+Нека $\bb_0=(0,0,0)$, $\bb_1=(4,0,4)$, $\bb_2=(4,4,8)$, $\bb_3=(0,4,12)$ и $c=\frac14$. В
+пространството сметките са същите, само че с три координати:
+\[
+\begin{array}{llll}
+    (0,0,0) \\
+    (4,0,4) & (1,0,1) \\
+    (4,4,8) & (4,1,5) & (\frac74,\frac14,2) \\
+    (0,4,12) & (3,4,9) & (\frac{15}4,\frac74,6) & (\frac94,\frac58,3)
+\end{array}
+\]
+Левият полигон е $(0,0,0)$, $(1,0,1)$, $(\frac74,\frac14,2)$, $(\frac94,\frac58,3)$, а десният е
+$(\frac94,\frac58,3)$, $(\frac{15}4,\frac74,6)$, $(3,4,9)$, $(0,4,12)$.
+\end{example}
+
+\begin{figure}[H]
+    \centering\input{space_split.tex}
+    \caption{Subdivision на пространствена кубична крива при $c=0.4$.}
+    \label{fig:space}
+\end{figure}
+
+\subsection{Какво следва}
+
+\begin{itemize}
+    \item \textbf{Обща точка и обща допирателна.} $\cc_n=\dd_0=\bb^n(c)$. Точките $\cc_{n-1}=\bb_0^{n-1}(c)$,
+        $\bb^n(c)$ и $\dd_1=\bb_1^{n-1}(c)$ лежат на една права, а тя е допирателната в $\bb^n(c)$
+        (ако производната не е нула).
+    \item \textbf{По-тесни обвивки.} Всички нови точки са изпъкнали комбинации на старите.
+        Затова двата нови полигона лежат в изпъкналата обвивка на стария.
+    \item \textbf{Сложност.} Схемата има $\frac{n(n+1)}2$ нови точки, всяка с една линейна интерполация.
+        Делението е $O(n^2)$, точно колкото пресмятането на една точка от кривата.
+    \item \textbf{Устойчивост.} За $c\in[0,1]$ се правят само изпъкнали комбинации. Няма изваждане на
+        близки числа, затова грешките от закръгляне остават малки.
+\end{itemize}
+
+\section{Многократно деление и сходимост}\label{sec:convergence}
+
+Делим кривата при $c=\frac12$, после всяка от двете части пак при $\frac12$ и т.н. След $k$ нива имаме
+$2^k$ полигона, които заедно образуват една начупена линия $P_k$.
+
+\begin{figure}[H]
+    \centering
+    \begin{tabular}{cc}
+        \input{refine_0.tex} & \input{refine_1.tex} \\
+        \small $k=0$ & \small $k=1$ \\[8pt]
+        \input{refine_2.tex} & \input{refine_3.tex} \\
+        \small $k=2$ & \small $k=3$
+    \end{tabular}
+    \caption{Полигоните след $k$ нива. При $k=3$ разликата с кривата почти не се вижда.}
+    \label{fig:refine}
+\end{figure}
+
+За да измерим колко бързо $P_k$ отива към кривата, използваме вторите разлики
+$\Delta^2\bb_i=\bb_{i+2}-2\bb_{i+1}+\bb_i$. Те показват колко е „начупен“ полигонът: ако всички са нула, точките
+са на равни разстояния върху права. Нека $M=\max_i\norm{\Delta^2\bb_i}$.
+
+\begin{lemma}\label{lem:distance}
+Нека $\mathbf p(t)$ е контролният полигон, параметризиран така, че $\mathbf p(\frac in)=\bb_i$, и е линеен между тези
+точки. Тогава за всяко $t\in[0,1]$
+\[
+    \norm{\bb^n(t)-\mathbf p(t)}\le\frac{n(n-1)}2\,M.
+\]
+\end{lemma}
+
+\begin{proof}
+Нека $t\in[\frac mn,\frac{m+1}n]$ и $\ell$ е линейната функция, която съвпада с $\mathbf p$ в този интервал. Да
+означим $\mathbf e_i=\bb_i-\ell(\frac in)$. Тогава $\mathbf e_m=\mathbf e_{m+1}=0$ и $\Delta^2\mathbf e_i=\Delta^2\bb_i$, защото вторите
+разлики на линейна функция са нула. Тръгваме от двете нули и сумираме два пъти. На разстояние
+$q$ индекса от най-близката нула получаваме
+$\norm{\mathbf e_i}\le(1+2+\dots+q)M$. Понеже $q\le n-1$, то
+$\norm{\mathbf e_i}\le\frac{n(n-1)}2M$ за всяко $i$.
+
+От линейната точност $\sum\ell(\frac in)B_i^n(t)=\ell(t)=\mathbf p(t)$. Следователно
+\[
+    \norm{\bb^n(t)-\mathbf p(t)}=\norm{\sum_{i=0}^n\mathbf e_iB_i^n(t)}
+    \le\sum_{i=0}^n\norm{\mathbf e_i}B_i^n(t)\le\frac{n(n-1)}2M.\qedhere
+\]
+\end{proof}
+
+\begin{lemma}\label{lem:quarter}
+След едно деление при $c=\frac12$ максимумът на вторите разлики намалява поне 4 пъти.
+\end{lemma}
+
+\begin{proof}
+За лявата част $\cc_i=\bb(\rep0{n-i},\rep{(\tfrac12)}i)$. Точките $\cc_i,\cc_{i+1},\cc_{i+2}$ имат $n-2$ общи
+аргумента $T=(\rep0{n-i-2},\rep{(\tfrac12)}i)$ и се различават само в последните два:
+\[
+    \Delta^2\cc_i=\bb(T,\tfrac12,\tfrac12)-2\,\bb(T,0,\tfrac12)+\bb(T,0,0).
+\]
+Заместваме $\frac12=\frac12\cdot0+\frac12\cdot1$ и от мултиафинността получаваме
+\[
+    \Delta^2\cc_i=\tfrac14\bigl[\bb(T,1,1)-2\,\bb(T,0,1)+\bb(T,0,0)\bigr].
+\]
+Изразът в скобите е blossom на „кривата“ от степен $n-2$, чиито контролни вектори са
+вторите разлики $\Delta^2\bb_j$, пресметнат в $T$. Понеже аргументите в $T$ са в $[0,1]$, той е изпъкнала комбинация на тези вектори и
+дължината му е най-много $M$. Значи $\norm{\Delta^2\cc_i}\le\frac14M$. За дясната част
+резултатът следва от симетрията.
+\end{proof}
+
+\begin{theorem}[сходимост]\label{th:convergence}
+Нека $P_k$ е начупената линия след $k$ нива. Разстоянието между съответните точки на $P_k$ и на кривата е най-много
+\[
+    \frac{n(n-1)}2\cdot\frac M{4^k}.
+\]
+\end{theorem}
+
+\begin{proof}
+От лема~\ref{lem:quarter} след $k$ нива вторите разлики на всяко парче са най-много $M/4^k$. Прилагаме
+лема~\ref{lem:distance} към всяко от парчетата.
+\end{proof}
+
+Значи всяко ниво намалява грешката около 4 пъти, или на всеки пет нива печелим по три верни десетични знака.
+Таблица~\ref{tab:convergence} показва какво измерва програмата. За всяка контролна точка $\bb_i$ от всяко парче е
+взето разстоянието до точката от парчето за параметър $\frac in$, а в таблицата е най-голямото от тях.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{rr rr rr rr}
+\toprule
+& & \multicolumn{2}{c}{2D, $n=3$} & \multicolumn{2}{c}{2D, $n=5$} & \multicolumn{2}{c}{3D, $n=3$} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+$k$ & полигони & разстояние & пъти & разстояние & пъти & разстояние & пъти \\
+\midrule
+\tableinput{convergence.tex}
+\bottomrule
+\end{tabular}
+\caption{Измерено разстояние до кривата. „Пъти“ е колко пъти е намаляло спрямо предишното ниво. Кривите са от
+    фигури~\ref{fig:split}, \ref{fig:intersection} и~\ref{fig:space}.}
+\label{tab:convergence}
+\end{table}
+
+\section{Приложение: пресичане с права и с равнина}\label{sec:intersection}
+
+Търсим общите точки на крива на Bézier с права в 2D или с равнина в 3D. Двата случая са един и същ: права в
+равнината $Oxy$ е сечението ѝ с равнина, успоредна на $Oz$. Затова програмата работи само с равнини.
+
+\textbf{Minmax кутия} на полигон е най-малкият правоъгълник (в 3D паралелепипед) със страни, успоредни на
+осите, който съдържа точките му. Намира се от най-малките и най-големите координати. От свойството на
+изпъкналата обвивка кривата също е в кутията. Оттук идва алгоритъмът:
+
+\begin{enumerate}
+    \item Намираме minmax кутията на полигона.
+    \item Ако равнината не пресича кутията, тя не пресича и кривата. Отхвърляме парчето.
+    \item Ако кутията е по-малка от зададената точност, приемаме, че в нея има обща точка.
+    \item Иначе делим парчето при $c=\frac12$ и повтаряме за двете половини.
+\end{enumerate}
+
+\textbf{Кога равнина пресича кутия.} Нека равнината минава през $\mathbf q$ с единичен нормален вектор
+$\vec n=(n_x,n_y,n_z)$, а кутията има център $\mathbf m$ и половини на страните $h_x,h_y,h_z$. Ориентираното разстояние от
+$\mathbf m$ до равнината е $d=\vec n\cdot(\mathbf m-\mathbf q)$. Когато се движим из кутията, то се променя най-много с
+$\rho=h_x|n_x|+h_y|n_y|+h_z|n_z|$, и точно толкова в някой от върховете. Затова равнината пресича кутията тогава и само тогава,
+когато $|d|\le\rho$.
+
+\textbf{Повторения.} Ако общата точка е точно там, където две парчета се допират, и двете я намират. Затова
+съседни интервали на параметъра се сливат в един, а за отговор се взема средата му.
+
+\begin{figure}[H]
+    \centering\input{intersection.tex}
+    \caption{Търсене на общата точка на крива от степен 5 и права. Прекъснатите кутии са отхвърлени, а
+        \textcolor{plane}{лилавите} са били разделени. Показани са нивата до четвъртото.}
+    \label{fig:intersection}
+\end{figure}
+
+Работата е малка, защото повечето парчета се отхвърлят веднага. Когато правата пресича кривата под ъгъл, на всяко ниво
+остават само няколко кутии около всяка обща точка и броят на проверките расте линейно с броя на верните знаци. При
+допиране се проверяват повече кутии, но алгоритъмът пак намира точката.
+
+\section{Програмата}\label{sec:program}
+
+\subsection{Устройство}
+
+Целият алгоритъм е написан на C++ без външни библиотеки. Един и същ код се компилира два пъти: като програма за
+терминала и като WebAssembly модул за браузъра. 2D и 3D сцените са на Python, който се изпълнява в самата страница
+от интерпретатора MicroPython. JavaScript има само колкото да зареди двете части.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    box/.style={draw=black!50, rounded corners=2pt, align=center, font=\small, minimum height=1.15cm, text width=3.5cm},
+    arrow/.style={-{Stealth}, draw=black!60}, node distance=0.9cm and 1.5cm]
+    \node[box, draw=leftpart, thick] (core) {\textbf{C++}\\\texttt{src/bezier}};
+    \node[box, right=of core, yshift=0.9cm] (program) {програма\\\texttt{build/bezier}};
+    \node[box, below=0.65cm of program] (wasm) {WebAssembly\\\texttt{bezier.wasm}};
+    \node[box, right=of program] (figures) {чертежи и таблици\\в този документ};
+    \node[box, right=of wasm] (page) {HTML страница};
+    \node[box, below=0.65cm of wasm, draw=rightpart, thick] (view) {\textbf{Python}\\\texttt{src/view} (2D и 3D)};
+    \draw[arrow] (core.east) -- (program.west);
+    \draw[arrow] (core.east) -- (wasm.west);
+    \draw[arrow] (program) -- (figures);
+    \draw[arrow] (wasm) -- (page);
+    \draw[arrow] (view.east) -| (page.south);
+\end{tikzpicture}
+\caption{Частите на проекта.}
+\label{fig:parts}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}>{\ttfamily}l p{9.6cm}@{}}
+\toprule
+\normalfont\textbf{Клас} & \textbf{За какво отговаря} \\
+\midrule
+Point, Vector & Точка и вектор като различни типове. Точки не могат да се събират, само да се комбинират с \texttt{interpolate}. \\
+Plane, MinMaxBox & Равнина, minmax кутия и проверка дали се пресичат. \\
+CasteljauScheme & Триъгълната схема, левият и десният полигон, производната. \\
+Blossom & Стойност на blossom и полигон за $[a,b]$ по теорема~\ref{th:interval}. \\
+BezierCurve & Кривата: точка, деление, част и minmax кутия. \\
+Refinement & Многократно деление и измерване на разстоянието до кривата. \\
+PlaneIntersection & Търсене на общите точки с равнина. \\
+CommandBase & Базов клас на петте команди: \texttt{curve}, \texttt{split}, \texttt{refine}, \texttt{interval} и \texttt{intersect}. \\
+Parser, JsonWriter & Четене на входа и записване на резултата. \\
+\bottomrule
+\end{tabular}
+\caption{Основните класове в C++ кода.}
+\end{table}
+
+\subsection{Най-важният код}
+
+Схемата се пресмята по формула~\eqref{eq:casteljau}. Елементът \texttt{steps[r][i]} е точката $\bb_i^r$:
+\lstinputlisting{scheme.cpp}
+
+След това subdivision е само прочитане на двете страни на схемата, точно както е в теорема~\ref{th:subdivision}:
+\lstinputlisting{left.cpp}
+\lstinputlisting{right.cpp}
+
+Частта за произволен интервал $[a,b]$ се смята по формула~\eqref{eq:interval}:
+\lstinputlisting{blossom.cpp}
+
+Търсенето на общи точки следва стъпките от раздел~\ref{sec:intersection}. Променливите \texttt{start} и \texttt{end} са краищата на
+парчето като параметри на първоначалната крива:
+\lstinputlisting{search.cpp}
+
+Самата крива се чертае с алгоритъма на de Casteljau: пресмятат се 121 точки за равни стъпки на параметъра и се свързват с
+отсечки. Линиите се чертаят с anti-aliasing и с пълната резолюция на екрана.
+
+\subsection{Работа в терминала}
+
+Програмата чете файл. На първия ред е командата, а на всеки следващ има по една контролна точка с две или три
+координати. Резултатът е в JSON формат и точките винаги са с три координати.
+
+\begin{center}\small
+\begin{tabular}{@{}>{\ttfamily}l l@{}}
+\toprule
+\normalfont\textbf{Команда} & \textbf{Резултат} \\
+\midrule
+curve 100 & 100 точки от кривата \\
+split 0.5 & схемата, двата полигона и производната за $c=0.5$ \\
+refine 3 & полигоните след 3 нива и разстоянията до кривата \\
+interval 0.2 0.7 & полигонът на частта за $[0.2,\,0.7]$ \\
+intersect 0 1 0 \ 0 1 0 \ 0.001 & общи точки с равнина: точка, нормален вектор и точност \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Например файлът
+\begin{lstlisting}[language={}]
+split 0.5
+0 0
+0 2
+8 2
+4 0
+\end{lstlisting}
+дава (показани са само двата полигона)
+\begin{lstlisting}[language={}]
+"left": [[0, 0, 0], [0, 1, 0], [2, 1.5, 0], [3.5, 1.5, 0]],
+"right": [[3.5, 1.5, 0], [5, 1.5, 0], [6, 1, 0], [4, 0, 0]],
+\end{lstlisting}
+
+\subsection{Компилиране}
+
+\begin{center}\small
+\begin{tabular}{@{}>{\ttfamily}l l@{}}
+\toprule
+\normalfont\textbf{Команда} & \textbf{Какво прави} \\
+\midrule
+make & компилира програмата за терминала (нужен е само C++17 компилатор) \\
+make run FILE=... & изпълнява един файл \\
+make test & пуска всички тестове \\
+make page & прави HTML страницата (нужни са Docker и Python) \\
+make documentation & прави този документ (нужни са Python и Tectonic) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Тестове}
+
+Има два вида тестове. Първите са файлове с команди и очаквани резултати: примерите от записките, крайните случаи
+($c=0$, $c=1$, крива от първа степен, рогова точка, допиране) и грешен вход.
+
+Вторите проверяват доказаното в този документ върху 500 случайни криви от степен 1 до 9, половината от които са
+пространствени:
+\begin{itemize}
+    \item de Casteljau дава същата точка като формулата с полиномите на Бернщайн;
+    \item двете части съвпадат с първоначалната крива (теорема~\ref{th:subdivision});
+    \item полигонът от blossom е същият като след две последователни деления (теорема~\ref{th:interval}), а blossom има
+        същата стойност при обърнат ред на аргументите;
+    \item вторите разлики намаляват поне 4 пъти и разстоянието е под границата от лема~\ref{lem:distance};
+    \item кривата е в своята minmax кутия;
+    \item намерени са всички места, където кривата минава от другата страна на равнина.
+\end{itemize}
+
+\section{Ръководство за потребителя}\label{sec:guide}
+
+\subsection{Стартиране}
+
+Отворете файла \texttt{subdivision\_algorithm\_app\_yoan\_baychev.html} в съвременен браузър, например Chrome. Не е нужна инсталация, сървър или интернет: всичко е в този един файл.
+
+\begin{figure}[htbp]
+    \centering\includegraphics[width=\textwidth]{split_2d.png}
+    \caption{Началният екран. Горе се избират размерност и пример, вдясно са настройките, а под чертежа е резултатът с числа.}
+    \label{fig:page}
+\end{figure}
+
+\subsection{Избиране на точките}
+
+Контролните точки са зелени. Кривата се променя веднага, докато ги местите.
+
+\begin{center}\small
+\begin{tabular}{@{}p{4.6cm} p{10.2cm}@{}}
+\toprule
+\textbf{Действие} & \textbf{Как става} \\
+\midrule
+Преместване на точка & Влачене с левия бутон или с пръст. В 3D точката се движи успоредно на екрана, а със
+    \texttt{Shift} само нагоре и надолу. \\
+Добавяне на точка & В 2D: щракване на празно място. В 2D и 3D: бутонът „Добави точка“. Най-много 12 точки. \\
+Изтриване на точка & Десен бутон върху нея, клавиш \texttt{Delete} за избраната точка или бутонът × в таблицата. Остават поне 2 точки. \\
+Точни координати & Записват се в таблицата „Контролни точки“. \\
+Готов пример & От менюто „Пример“ горе вдясно. \\
+Местене на изгледа & Влачене на празното място. В 3D то завърта сцената. \\
+Приближаване & Колелцето на мишката. „Намести изгледа“ показва пак всички точки. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+С отметките „Видимост“ се скриват и показват кривата, полигонът, имената на точките, схемата и minmax кутиите.
+
+\subsection{Режим „Деление“}
+
+Показва едно деление (раздел~\ref{sec:subdivision}). Лявата част е синя, а дясната е оранжева. Светлата широка линия отдолу е първоначалната
+крива. Двете части са начертани само от новите си полигони, така че се вижда, че я повтарят точно.
+
+\begin{itemize}
+    \item „Параметър $c$“ мести точката на деление. Бутонът „Пусни“ я движи плавно от 0 до 1.
+    \item „Стъпка $r$“ показва алгоритъма на de Casteljau стъпка по стъпка.
+    \item Под чертежа е цялата схема с координатите. Цветовете показват кои точки влизат в левия и кои в десния полигон.
+\end{itemize}
+
+\textbf{Опитайте:} изберете „Рогова точка (пример 7.2)“ при $c=0.5$. Под схемата пише, че производната е нулевият вектор.
+
+\begin{figure}[htbp]
+    \centering\includegraphics[width=0.86\textwidth]{split_3d.png}
+    \caption{Деление на пространствена крива при $c=0.4$. Пунктирните линии показват височината на точките над равнината $Oxy$.}
+\end{figure}
+
+\subsection{Режим „Многократно деление“}
+
+Показва полигоните след $k$ нива (раздел~\ref{sec:convergence}). Съседните полигони са в различни цветове. Таблицата
+отдолу показва разстоянието до кривата и колко пъти намалява то на всяко ниво.
+
+\textbf{Опитайте:} преместете „Ниво $k$“ от 0 до 8. След около 4 нива начупената линия вече не се различава от кривата, а
+последната колона на таблицата отива към 4.
+
+\begin{figure}[htbp]
+    \centering\includegraphics[width=0.86\textwidth]{refine_2d.png}
+    \caption{Четирите полигона след две нива и техните minmax кутии.}
+\end{figure}
+
+\subsection{Режим „Част [a, b]“}
+
+Показва само частта от кривата за $t\in[a,b]$ (теорема~\ref{th:interval}). Таблицата показва всяка нова контролна точка като стойност на blossom.
+
+\textbf{Опитайте:} сложете $a=0$. Полигонът става същият като левия полигон в режим „Деление“ при $c=b$.
+
+\begin{figure}[htbp]
+    \centering\includegraphics[width=0.86\textwidth]{interval_2d.png}
+    \caption{Частта от кривата за $[0.2,\,0.65]$.}
+\end{figure}
+
+\subsection{Режим „Пресичане“}
+
+Намира общите точки с права в 2D и с равнина в 3D (раздел~\ref{sec:intersection}). Те са червени, а координатите им са в таблицата.
+
+\begin{itemize}
+    \item В 2D правата се мести с двете лилави точки.
+    \item В 3D равнината се мести с „Височина“ и се накланя с „Наклон“.
+    \item „Показано ниво кутии“ показва търсенето стъпка по стъпка. Лилавите кутии от това ниво се делят, а прекъснатите са
+        отхвърлени на него или по-рано.
+\end{itemize}
+
+\textbf{Опитайте:} в 2D преместете правата така, че да пресича полигона, но не и кривата. Общи точки няма и програмата го открива
+след малко проверки.
+
+\begin{figure}[htbp]
+    \centering\includegraphics[width=0.86\textwidth]{intersect_2d.png}
+    \caption{Обща точка на крива от степен 5 с права.}
+\end{figure}
+
+\begin{figure}[H]
+    \centering\includegraphics[width=0.86\textwidth]{intersect_3d.png}
+    \caption{Обща точка на пространствена крива с наклонена равнина.}
+\end{figure}
+
+\begin{thebibliography}{9}
+\bibitem{notes} К. Влъчкова, \emph{Компютърно геометрично моделиране (CAGD)}, записки на лекции, ФМИ, СУ „Св. Климент Охридски“, София, 2024.
+\bibitem{farin} G. Farin, \emph{Curves and Surfaces for Computer Aided Geometric Design: A Practical Guide}, 4th ed., Academic Press, 1997.
+\end{thebibliography}
+
+\end{document}
