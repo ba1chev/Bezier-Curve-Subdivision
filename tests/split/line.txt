@@ -1,0 +1,4 @@
+// a curve of the first degree is a segment
+split 0.25
+0 0
+4 8
