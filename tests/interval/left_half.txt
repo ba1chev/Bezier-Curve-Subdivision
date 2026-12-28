@@ -1,0 +1,6 @@
+// the same as the left part of split 0.5
+interval 0 0.5
+0 0
+0 2
+8 2
+4 0
